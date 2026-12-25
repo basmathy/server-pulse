@@ -1,0 +1,27 @@
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: server-pulse
+  labels: {release: monitor}
+spec:
+  selector:
+    matchLabels: {app: server-pulse}
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 10s
+---
+apiVersion: monitoring.coreos.com/v1
+kind: PrometheusRule
+metadata:
+  name: pulse-rules
+  labels: {release: monitor}
+spec:
+  groups:
+    - name: cpu-alerts
+      rules:
+        - alert: CpuSpikes
+          expr: sum(increase(pulse_anomalies_total[1m])) > 5
+          labels: {severity: warning}
+          annotations:
+            summary: "Больше пяти аномалий CPU за минуту"

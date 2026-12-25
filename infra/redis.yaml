@@ -1,0 +1,16 @@
+fullnameOverride: lab-redis
+architecture: standalone
+auth:
+  enabled: false
+master:
+  kind: Deployment
+  persistence:
+    enabled: false
+  resources:
+    requests: {cpu: 50m, memory: 48Mi}
+    limits: {cpu: 750m, memory: 192Mi}
+commonConfiguration: |-
+  appendonly no
+  save ""
+  maxmemory 64mb
+  maxmemory-policy allkeys-lru

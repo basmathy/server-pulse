@@ -1,0 +1,93 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: server-pulse
+data:
+  REDIS_ADDR: "lab-redis-master:6379"
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: server-pulse
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: server-pulse}
+  template:
+    metadata:
+      labels: {app: server-pulse}
+    spec:
+      automountServiceAccountToken: false
+      containers:
+        - name: app
+          image: server-pulse:local
+          imagePullPolicy: IfNotPresent
+          ports:
+            - {name: http, containerPort: 8080}
+          resources:
+            requests: {cpu: 25m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            runAsNonRoot: true
+            capabilities: {drop: ["ALL"]}
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 10
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 3
+            timeoutSeconds: 2
+          envFrom:
+            - configMapRef: {name: server-pulse}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: server-pulse
+  labels: {app: server-pulse}
+spec:
+  selector: {app: server-pulse}
+  ports:
+    - {name: http, port: 8080, targetPort: http}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: server-pulse
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: server-pulse}
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
+  behavior:
+    scaleDown:
+      stabilizationWindowSeconds: 60
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: server-pulse
+spec:
+  ingressClassName: pulse-nginx
+  rules:
+    - host: pulse.test
+      http:
+        paths:
+          - path: /metrics
+            pathType: Exact
+            backend:
+              service:
+                name: server-pulse
+                port: {number: 8080}
+          - path: /analyze
+            pathType: Exact
+            backend:
+              service:
+                name: server-pulse
+                port: {number: 8080}

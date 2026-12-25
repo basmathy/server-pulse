@@ -1,0 +1,11 @@
+controller:
+  ingressClass:
+    name: pulse-nginx
+  enableCustomResources: false
+  watchNamespace: pulse
+  service:
+    type: ClusterIP
+  config:
+    entries:
+      worker-processes: "2"
+      access-log-off: "true"
